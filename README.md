@@ -1,49 +1,82 @@
-# Small Vehicle Detection & Tracking
+# Small Vehicle Detection & Tracking (720p @ 10 FPS)
 
-Finds small two-wheelers in 720p / 10 FPS traffic video and gives each moving one a stable ID.
-Detector: YOLO26 (pretrained). Tracker: written from scratch (numpy + scipy).
+Detects and tracks moving small two-wheelers in 720p, 10 FPS traffic video while suppressing parked vehicles. Detection uses pretrained YOLO26n with optional overlapping-tile inference. Tracking—including motion prediction, association, movement confirmation, and lifecycle—is implemented from scratch using NumPy, SciPy Hungarian assignment, and OpenCV. No external tracking libraries are used.
 
-## Run
+## 1. Setup & Deliverables
+
+- `run.py` — detection and tracking pipeline.
+- `detector.py` — YOLO26n detection and optional tiling.
+- `tracker.py` — custom Kalman filter, association, and lifecycle.
+- `requirements.txt` — dependencies.
+- `clip.mp4` — input video.
+- `out/tracked.mp4` — annotated output.
+- `out/tracks.txt` — per-frame tracking results.
 
 ```bash
 pip install -r requirements.txt
-python run.py --video traffic.mp4          # add --tiles for the zoomed-tile detector
+python run.py --video clip.mp4
 ```
 
-Any video works: `run.py` resizes it to 1280x720 and drops frames to 10 FPS by timestamp.
-Outputs go to `out/`: `tracked.mp4` (boxes + IDs), `tracks.txt` (MOT format), `clip_720p10.mp4` (the clip to submit).
-The terminal prints track counts, throughput and hardware. Paste those numbers below.
+Optional tiled detection: `--tiles`.
 
-**Clip source:** _fill in: where the video came from, licence, 30+ s, what conditions it contains._
+## 2. Source Data & Licenses
 
-## Assumptions
-- **Small** = longest box side < 40 px. The summary reports how many tracks are small.
-- **Moving** = the track travelled at least 0.5x its own box height within the last 1 s (10 frames). Height is used, not pixels, because a far-away bike moves fewer pixels than a near one. Parked vehicles never get an ID.
-- Fixed camera. Bicycle and motorcycle are treated as one class (the detector often mixes them).
+- **Clip:** [Insert original source and licence].
+- **Resolution:** 1280×720.
+- **Frame rate:** 10 FPS.
+- **Duration:** 60 seconds (600 frames).
+- **Weights:** Pretrained YOLO26n via Ultralytics.
 
-## Detection
-- Pretrained `yolo26n.pt`: small, fast, runs on one consumer GPU or a CPU. Swap `--model` for `yolo26s.pt` if accuracy matters more than speed.
-- Small-object fix 1: run at `--imgsz 1280`, the native width. The default of 640 would halve a 20 px bike to 10 px.
-- Small-object fix 2 (optional `--tiles`): 4 overlapping tiles, each upscaled, merged with NMS. Slower (4 detector passes); use it when full-frame misses bikes.
-- Confidence threshold is very low (0.05). The tracker decides what to trust.
+## 3. Assumptions & Definitions
 
-## Tracker
-- **Motion model:** constant-velocity Kalman filter, state `[x, y, vx, vy]` at the box's bottom-centre (the point that touches the road). All noise is a fraction of box height, so tiny boxes get tiny noise.
-- **Association cost:** Mahalanobis distance of the detection to the prediction, gated at chi-square 99 %, solved with the Hungarian algorithm. IoU is not used: at 10 FPS a small fast bike moves more than its own width between frames, so boxes do not overlap.
-- **Two passes:** confident detections (>= 0.25) match first. Weak detections can then only rescue confirmed tracks. They can never start a track.
-- **Birth:** a new track is tentative. It is confirmed after 3 matches **and** movement. Only then does it get an ID and appear in the output.
-- **Death:** tentative tracks die after 3 missed frames. Confirmed tracks survive 15 missed frames (1.5 s) to ride out occlusion.
+- **Target:** Bicycle and motorcycle detections.
+- **Small:** Bounding-box longest side below 40 px.
+- **Moving:** At least 3 hits and net displacement ≥ 0.5 × bounding-box height.
+- **Stationary:** Tracks failing the movement threshold are not confirmed.
+- **Camera:** Fixed-camera assumption; no camera-motion compensation.
 
-## Throughput
-_Fill in from the `run.py` summary:_
+## 4. Detection & Small-Object Handling
 
-| Hardware | Detector ms/frame | Tracker ms/frame | Pipeline FPS |
-|---|---:|---:|---:|
-| Intel CPU (24 threads) | 72.3 | 2.03 | 13.5 |
+- YOLO26n pretrained detector, using `model.predict()`.
+- Confidence threshold: 0.05.
+- Inference resolution: 1280×720.
+- Optional four overlapping tiles to improve small-object detection.
+- Tile detections are mapped to full-frame coordinates and merged using NMS.
+- Bicycle and motorcycle classes are retained.
 
-## Where it fails (expected, check against your clip)
-1. **Missed detections.** Bikes under about 20 px, or bikes hidden behind cars, get dropped by the detector. The track breaks and comes back with a new ID once it is older than 1.5 s.
-2. **Crossing and turning.** Constant velocity cannot predict a turn or a sudden stop, and there is no appearance cue. Two bikes that cross closely can swap IDs.
-3. **Start-up delay and slow traffic.** A vehicle shows up about 3 to 5 frames after it appears (no back-fill), and one crawling in a queue can look parked.
+## 5. Tracker Design (From Scratch)
 
-**First fix with another week:** fine-tune the detector on small two-wheelers from this camera (it removes failure 1 and part of 2), then add a small appearance embedding to the matching cost for crossings.
+**Motion:** Four-state constant-velocity Kalman filter `[x, y, vx, vy]`, using the bounding-box bottom-centre as the reference point. Noise is scaled by vehicle box height.
+
+**Association:** Mahalanobis-distance gating (9.21) followed by Hungarian assignment. Dedicated unmatched options prevent forced associations.
+
+**Two-stage matching:** High-confidence detections (≥0.25) are matched first. Low-confidence detections can recover confirmed tracks but cannot create new tracks.
+
+**Appearance:** 16×8 HSV histogram with L1 normalization and Bhattacharyya distance. Appearance is a secondary cue and is disabled for crops smaller than 24×24 px.
+
+**Lifecycle:** Tentative tracks require 3 hits and sufficient movement before receiving an ID. Confirmed tracks survive up to 15 missed frames; tentative tracks expire after 2 missed frames.
+
+## 6. Measured Performance & Hardware
+
+**Hardware:** Intel CPU, 24 logical threads.
+
+| Metric | Result |
+|---|---:|
+| Frames | 600 |
+| Duration | 60 s |
+| Total tracks | 50 |
+| Small tracks (<40 px) | 11 |
+| Short tracks (<1 s) | 5 |
+| Detector latency | 72.3 ms/frame |
+| Tracker latency | 2.03 ms/frame |
+| Pipeline throughput | 13.5 FPS |
+
+Pipeline throughput excludes video I/O and encoding. Results are from one measured run.
+
+## 7. Observed Failures & One-Week Next Steps
+
+- **ID switching:** Closely overlapping motorcycles can exchange IDs. Improve association with stronger appearance and motion constraints.
+- **Duplicate tracks:** Multiple detections around one vehicle can create duplicate IDs. Improve duplicate suppression.
+- **Small-object appearance:** Tiny crops provide unreliable colour information. Evaluate lightweight learned appearance descriptors.
+- **Confirmation delay:** Three-hit movement confirmation delays ID assignment. Evaluate adaptive confirmation thresholds.
+- **CPU latency:** Detector throughput varies across runs. Benchmark repeated runs and investigate quantization or GPU acceleration.
