@@ -38,8 +38,8 @@ The terminal prints track counts, throughput and hardware. Paste those numbers b
 _Fill in from the `run.py` summary:_
 
 | Hardware | Detector ms/frame | Tracker ms/frame | Pipeline FPS |
-|---|---|---|---|
-| _GPU / CPU model_ | | | |
+|---|---:|---:|---:|
+| Intel CPU (24 threads) | 72.3 | 2.03 | 13.5 |
 
 ## Where it fails (expected, check against your clip)
 1. **Missed detections.** Bikes under about 20 px, or bikes hidden behind cars, get dropped by the detector. The track breaks and comes back with a new ID once it is older than 1.5 s.
