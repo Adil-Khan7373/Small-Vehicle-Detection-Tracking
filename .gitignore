@@ -1,0 +1,25 @@
+
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# YOLO model weights
+*.pt
+
+# Input video and datasets
+data/
+
+# Generated outputs
+out/
+
+# IDE files
+.vscode/
+.idea/
+
+# System files
+.DS_Store
+Thumbs.db
+
+*.mp4
