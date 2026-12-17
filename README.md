@@ -21,7 +21,7 @@ Optional tiled detection: `--tiles`.
 
 ## 2. Source Data & Licenses
 
-- **Clip:** [Insert original source and licence].
+- **Clip:** (https://mega.nz/file/IldAhCIT#xVTvUgPd8KjQAODWoKH1mSWbkOAonBoOznwNodok1lk)].
 - **Resolution:** 1280×720.
 - **Frame rate:** 10 FPS.
 - **Duration:** 60 seconds (600 frames).
