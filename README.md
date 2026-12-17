@@ -22,6 +22,7 @@ Optional tiled detection: `--tiles`.
 ## 2. Source Data & Licenses
 
 - **Clip:** (https://mega.nz/file/IldAhCIT#xVTvUgPd8KjQAODWoKH1mSWbkOAonBoOznwNodok1lk)].
+  the clip is attached in the google drive named clip_720p_10fps and the output is named as tracked clip
 - **Resolution:** 1280×720.
 - **Frame rate:** 10 FPS.
 - **Duration:** 60 seconds (600 frames).
